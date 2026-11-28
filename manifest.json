@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Udemy 課程分析",
+  "version": "1.4.0",
+  "description": "在 Udemy 顯示課程更新天數、英文字幕狀態和播放器檔名，可在課程列表篩選，並用側邊面板比較課程。",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "sidePanel"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "開啟 Udemy 課程比較表"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.udemy.com/course/*"
+      ],
+      "js": [
+        "page-media.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.udemy.com/course/*"
+      ],
+      "js": [
+        "lib.js",
+        "trend.js",
+        "price.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.udemy.com/*"
+      ],
+      "exclude_matches": [
+        "https://*.udemy.com/course/*/learn/*"
+      ],
+      "js": [
+        "lib.js",
+        "search.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

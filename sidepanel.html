@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>課程比較</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="top">
+    <h1>課程比較 <span id="count" class="count"></span></h1>
+    <div class="actions">
+      <button type="button" id="refresh">重新整理資料</button>
+      <button type="button" id="export">匯出 CSV</button>
+      <button type="button" id="clear" class="danger">清空</button>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </header>
+
+  <main>
+    <p id="empty" class="empty" hidden>
+      還沒有課程。在 Udemy 課程頁的更新日期旁，或課程卡片上點「＋比較」就能加入，最多 20 門。
+    </p>
+    <div id="table-wrap" class="table-wrap"></div>
+    <p class="hint">點左欄的項目名稱可以依該項排序，再點一次反向。綠色粗體是該項最好的課程。</p>
+  </main>
+
+  <script src="lib.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

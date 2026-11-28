@@ -1,0 +1,438 @@
+.uct-age {
+  border-radius: 0.2em;
+  white-space: nowrap;
+}
+
+.uct-age[data-age-band="recent"] {
+  color: #0a5439;
+  background-color: #dff8ea;
+}
+
+.uct-age[data-age-band="medium"] {
+  color: #614a00;
+  background-color: #fff3bf;
+}
+
+.uct-age[data-age-band="old"] {
+  color: #a81218;
+  background-color: #fff1f1;
+}
+
+.uct-badge {
+  display: inline-block;
+  margin-inline-start: 0.3em;
+  padding: 0.08em 0.32em;
+  border-radius: 0.25em;
+  color: #0a5439;
+  background-color: #dff8ea;
+  font-size: 0.88em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.uct-badge.uct-missing {
+  color: #a81218;
+  background-color: #fff1f1;
+}
+
+.uct-badge.uct-auto {
+  color: #723d00;
+  background-color: #fff1d6;
+}
+
+.uct-badge.uct-guess {
+  color: #4d4f53;
+  background-color: #f1f2f4;
+  outline: 1px dashed #8a8d91;
+  outline-offset: -1px;
+}
+
+.uct-badge[hidden] {
+  display: none !important;
+}
+
+.uct-media-panel {
+  flex: none;
+  padding: 6px 12px;
+  color: #fff;
+  background: #1c1d1f;
+  font: 12px/1.5 system-ui, sans-serif;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* 課程卡片的資訊列（search.js） */
+.uct-card-info {
+  position: relative;
+  z-index: 2; /* Udemy 卡片的標題連結用 ::after 蓋住整張卡片；拉高才能顯示提示和點按鈕 */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em;
+  margin: 0.25em 0;
+  font: 600 12px/1.6 system-ui, sans-serif;
+}
+
+.uct-card-info[hidden] {
+  display: none !important;
+}
+
+.uct-card-info .uct-age {
+  padding: 0.05em 0.35em;
+}
+
+/* 載入中，還沒有年齡分級 */
+.uct-card-info .uct-age[data-age-band=""] {
+  color: #6a6f73;
+  font-weight: 400;
+}
+
+.uct-card-info .uct-badge {
+  margin-inline-start: 0;
+}
+
+/* 篩選結果 */
+[data-uct-filter="dim"] {
+  opacity: 0.3;
+  transition: opacity 0.15s;
+}
+
+[data-uct-filter="dim"]:hover,
+[data-uct-filter="dim"]:focus-within {
+  opacity: 1;
+}
+
+[data-uct-filter="hide"] {
+  display: none !important;
+}
+
+/* 列表頁的篩選工具列 */
+.uct-toolbar {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  min-width: 220px;
+  max-width: 280px;
+  color: #1c1d1f;
+  background: #fff;
+  border: 1px solid #d1d2e0;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  font: 13px/1.5 system-ui, sans-serif;
+}
+
+.uct-toolbar-toggle {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: 700 13px/1.5 system-ui, sans-serif;
+  text-align: start;
+  cursor: pointer;
+}
+
+.uct-toolbar-body {
+  display: grid;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+
+.uct-toolbar-body[hidden] {
+  display: none;
+}
+
+.uct-toolbar-body label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.uct-toolbar-body select {
+  padding: 2px 4px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #9194ac;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.uct-toolbar-count {
+  color: #595c73;
+  font-size: 12px;
+}
+
+/* 「＋比較」按鈕（課程頁與課程卡片） */
+.uct-compare {
+  position: relative;
+  z-index: 2; /* 蓋過卡片上整張可點的連結 */
+  display: inline-block;
+  padding: 0.05em 0.45em;
+  color: #5624d0;
+  background: #fff;
+  border: 1px solid #5624d0;
+  border-radius: 0.25em;
+  font: 700 12px/1.5 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.uct-compare:hover:not(:disabled) {
+  background: #f3effc;
+}
+
+.uct-compare[data-state="added"] {
+  color: #fff;
+  background: #5624d0;
+}
+
+.uct-compare[data-state="failed"],
+.uct-compare[data-state="hint"] {
+  color: #a81218;
+  border-color: #a81218;
+}
+
+.uct-compare:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.uct-card-info .uct-age:empty {
+  display: none;
+}
+
+.uct-toolbar-open {
+  padding: 4px 8px;
+  color: #fff;
+  background: #5624d0;
+  border: 0;
+  border-radius: 4px;
+  font: 700 12px/1.5 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+/* 評價趨勢面板（trend.js） */
+.uct-trend {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  color: #1c1d1f;
+  background: #fff;
+  border: 1px solid #d1d2e0;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  font: 13px/1.5 system-ui, sans-serif;
+  text-align: start;
+}
+
+.uct-trend-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid #e4e5ec;
+}
+
+.uct-trend h2 {
+  margin: 0;
+  font: 700 15px/1.4 system-ui, sans-serif;
+}
+
+.uct-trend h3 {
+  margin: 12px 0 4px;
+  font: 700 13px/1.4 system-ui, sans-serif;
+}
+
+.uct-trend-close,
+.uct-trend-reload {
+  padding: 2px 8px;
+  color: inherit;
+  background: none;
+  border: 1px solid #d1d2e0;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.uct-trend-body {
+  padding: 8px 12px 12px;
+}
+
+.uct-trend-status,
+.uct-trend-footer {
+  margin: 8px 0 0;
+  color: #595c73;
+  font-size: 12px;
+}
+
+.uct-trend-verdict {
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #4d4f53;
+  background: #f1f2f4;
+}
+
+.uct-trend-verdict[data-verdict="improving"] {
+  color: #0a5439;
+  background: #dff8ea;
+}
+
+.uct-trend-verdict[data-verdict="declining"] {
+  color: #a81218;
+  background: #fff1f1;
+}
+
+.uct-trend-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.uct-trend-label {
+  color: #595c73;
+}
+
+.uct-trend-value {
+  font-weight: 600;
+  text-align: end;
+}
+
+.uct-trend-month {
+  display: grid;
+  grid-template-columns: 4.5em 1fr 7.5em;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.uct-trend-track {
+  height: 8px;
+  background: #f1f2f4;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.uct-trend-fill {
+  display: block;
+  height: 100%;
+  background: #1e6055;
+}
+
+.uct-trend-fill[data-level="mid"] {
+  background: #b4690e;
+}
+
+.uct-trend-fill[data-level="low"] {
+  background: #c4161c;
+}
+
+.uct-trend-month-value {
+  color: #595c73;
+  text-align: end;
+}
+
+.uct-trend-negatives {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uct-trend-negatives li {
+  padding: 6px 0;
+  border-top: 1px solid #e4e5ec;
+}
+
+.uct-trend-meta {
+  display: block;
+  color: #a81218;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.uct-trend-negatives q {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.uct-trend-negatives q::before,
+.uct-trend-negatives q::after {
+  content: "";
+}
+
+.uct-trend-basis {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 價格紀錄（price.js） */
+.uct-price-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 10px 0 4px;
+  font: 10px system-ui, sans-serif;
+  fill: #595c73;
+}
+
+.uct-price-line {
+  fill: none;
+  stroke: #5624d0;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.uct-price-dot {
+  fill: #5624d0;
+}
+
+.uct-price-min {
+  stroke: #1e6055;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.uct-price-min-label {
+  fill: #1e6055;
+  font-weight: 700;
+}
+
+.uct-price-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.uct-price-changes li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  border-top: 1px solid #e4e5ec;
+}
+
+/* 課程卡片上的「最低價」標記 */
+.uct-card-info .uct-lowest {
+  padding: 0.05em 0.35em;
+  border-radius: 0.25em;
+  color: #fff;
+  background: #1e6055;
+  white-space: nowrap;
+}
+
+.uct-card-info .uct-lowest[hidden] {
+  display: none;
+}
