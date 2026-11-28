@@ -113,3 +113,14 @@
 - `background.js`：點擴充圖示或頁面按鈕時開啟側邊面板。
 - `sidepanel.html`、`sidepanel.js`、`sidepanel.css`：比較表。
 - `content.css`：上述元素的樣式。
+- `tests/extension.test.mjs`：單元測試（不會載入到瀏覽器）。
+
+## 測試
+
+需要 Node.js 18 以上，不需要安裝任何套件。在專案資料夾執行：
+
+```bash
+node --test tests/
+```
+
+測試用假的瀏覽器環境和假的 Udemy API 載入 `lib.js`、`content.js`、`search.js`，涵蓋日期解析、字幕判斷、API 請求的排隊與快取、列表篩選、比較清單、評價趨勢和價格紀錄。實際頁面上的版面與互動仍需在 Chrome 載入擴充後確認。
