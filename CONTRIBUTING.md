@@ -9,7 +9,7 @@
 在本機開發環境的專案根目錄（Node.js 18 以上，建議使用仍受支援的 LTS）執行：
 
 ```bash
-node --test tests/
+node --test
 ```
 
 不需安裝套件或執行建置。若更動頁面互動、API 或權限，再依 [README](README.md#安裝) 載入修改後的擴充功能，用 Chrome 驗證受影響的流程。

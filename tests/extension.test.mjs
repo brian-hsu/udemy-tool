@@ -1,4 +1,4 @@
-// 擴充功能的單元測試。執行方式（專案根目錄）：node --test tests/
+// 擴充功能的單元測試。執行方式（專案根目錄）：node --test
 //
 // 以最小的瀏覽器替身（document、location、chrome.storage、fetch 等）依序載入 lib.js、content.js、search.js，
 // 並把 IIFE 內部的函式掛出來測試。fetch 是假的，不會連線到 Udemy；
