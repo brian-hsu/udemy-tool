@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+
+# 本機設定、金鑰、瀏覽器測試資料
+.env
+.env.*
+*.pem
+*.key
+*.crx
+chrome-profile/
+
+# 本機測試及打包產物
+node_modules/
+coverage/
+dist/
+udemy-tool-*.zip
