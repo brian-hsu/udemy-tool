@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Udemy 課程分析",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "在 Udemy 顯示課程更新天數、英文字幕狀態和播放器檔名，可在課程列表篩選，並用側邊面板比較課程。",
   "minimum_chrome_version": "116",
   "permissions": [

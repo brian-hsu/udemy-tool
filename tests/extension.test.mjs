@@ -101,7 +101,7 @@ Object.assign(globalThis, {
 });
 new Function(read("lib.js"))();
 new Function(read("content.js").replace("(() => {", "(() => { globalThis.__content = () => ({ playerNames });"))();
-new Function(read("search.js").replace("(() => {", "(() => { globalThis.__search = () => ({ verdict, setSettings: (value) => { settings = { ...defaults, ...value }; } });"))();
+new Function(read("search.js").replace("(() => {", "(() => { globalThis.__search = () => ({ verdict, filterValue, setSettings: (value) => { settings = { ...defaults, ...value }; } });"))();
 const t = { ...UCT, ...globalThis.__content() };
 const s = globalThis.__search();
 
@@ -253,6 +253,25 @@ test("search.js 篩選判斷", () => {
   assert.equal(s.verdict(record(200, "")), "fail", "任一條件不符合就是不符合");
 });
 
+test("search.js 比較過的課程淡化或隱藏", () => {
+  s.setSettings({});
+  assert.equal(s.filterValue("pass", true), "", "預設照常顯示");
+  assert.equal(s.filterValue("fail", false), "dim");
+
+  s.setSettings({ seen: "dim" });
+  assert.equal(s.filterValue("pass", true), "dim");
+  assert.equal(s.filterValue("unknown", true), "dim", "不需要課程資料就能判斷");
+  assert.equal(s.filterValue("pass", false), "");
+
+  s.setSettings({ seen: "hide", mode: "dim" });
+  assert.equal(s.filterValue("fail", true), "hide", "兩者都有時取隱藏");
+  assert.equal(s.filterValue("fail", false), "dim");
+
+  s.setSettings({ seen: "dim", mode: "hide" });
+  assert.equal(s.filterValue("fail", true), "hide");
+  s.setSettings({});
+});
+
 test("compareSnapshot 整理 API 欄位", () => {
   const data = {
     title: "React - The Complete Guide", url: "/course/react-the-complete-guide-incl-redux/", headline: "Dive in",
@@ -316,6 +335,37 @@ test("比較清單：加入、重複、上限、移除、失敗", async () => {
   await t.mutateCompare(() => []);
   assert.equal(t.compareList().length, 0);
   assert.ok(!t.isCompared("compare-a"));
+});
+
+test("比較過：移除後標示，重新加入後恢復「比較中」", async () => {
+  const b = { dataset: {}, textContent: "", title: "", disabled: false };
+  await t.mutateCompare(() => []);
+  await t.addToCompare("seen-a");
+  await t.addToCompare("seen-b");
+  t.renderCompareButton(b, "seen-a");
+  assert.equal(b.dataset.state, "added");
+  assert.ok(!("seen" in b.dataset));
+
+  await t.mutateCompare((list) => list.filter((item) => item.slug !== "seen-a"));
+  assert.ok(Number.isFinite(store.compareHistory["www.udemy.com:seen-a"]), "移除時寫入紀錄");
+  assert.ok(!("www.udemy.com:seen-b" in store.compareHistory), "仍在清單的課程不記錄");
+  assert.ok(t.comparedAt("seen-a") !== null);
+  assert.equal(t.comparedAt("seen-b"), null);
+  assert.equal(t.comparedAt("never-added"), null);
+  t.renderCompareButton(b, "seen-a");
+  assert.equal(b.dataset.state, "idle");
+  assert.equal(b.textContent, "比較過 ＋");
+  assert.ok("seen" in b.dataset);
+  assert.match(b.title, /從比較清單移除/);
+
+  await t.addToCompare("seen-a");
+  t.renderCompareButton(b, "seen-a");
+  assert.equal(b.dataset.state, "added");
+  assert.equal(b.textContent, "✓ 比較中");
+  assert.ok(!("seen" in b.dataset));
+
+  await t.mutateCompare(() => []);
+  assert.ok(t.comparedAt("seen-b") !== null, "清空也算比較過");
 });
 
 

@@ -1,7 +1,7 @@
 // 課程卡片：在搜尋結果、分類頁、主題頁，以及首頁和課程頁的推薦區，
 // 為每張課程卡片加上更新天數和英文字幕標記；在列表頁（/courses/、/topic/）另外提供篩選工具列。
 (() => {
-  const { ageDisplay, ageDays, courseSlug, loadCourse, subscribe, compareList, openComparePanel,
+  const { ageDisplay, ageDays, courseSlug, loadCourse, subscribe, compareList, comparedAt, openComparePanel,
     createCompareButton, renderCompareButton, formatPrice } = UCT;
   const linkSelector = 'h2 a[href*="/course/"], h3 a[href*="/course/"], h4 a[href*="/course/"]';
   const updateGapMs = 300; // 兩次更新之間的最短間隔
@@ -10,7 +10,7 @@
   const minCardWidth = 50; // 比這窄的卡片是 Udemy 預先渲染、看不到的複本
   const maxCardHeight = 1200; // 往上找卡片容器時的高度上限，避免整頁只有一門課時把整頁當成卡片
   const settingsKey = "filters";
-  const defaults = { age: "any", subs: "any", mode: "dim", collapsed: false };
+  const defaults = { age: "any", subs: "any", mode: "dim", seen: "show", collapsed: false };
   const statusMeaning = {
     "sub:cc": "有非自動英文字幕",
     "sub:auto": "英文字幕標示為自動",
@@ -125,8 +125,13 @@
     return results.includes(null) ? "unknown" : "pass";
   }
 
-  function applyFilter(card, result) {
-    const value = result === "fail" ? settings.mode : "";
+  // 卡片要套用的效果：不符合條件時依 mode；比較過的課程依 seen。兩者都有時取較強的隱藏。
+  function filterValue(result, seen) {
+    const effects = [result === "fail" ? settings.mode : "", seen && settings.seen !== "show" ? settings.seen : ""];
+    return effects.includes("hide") ? "hide" : effects.includes("dim") ? "dim" : "";
+  }
+
+  function applyFilter(card, value) {
     if ((card.dataset.uctFilter ?? "") !== value) {
       if (value) card.dataset.uctFilter = value;
       else delete card.dataset.uctFilter;
@@ -169,6 +174,7 @@
       field("更新", "age", [["any", "不限"], ["90", "90 天內"], ["180", "180 天內"], ["365", "1 年內"], ["730", "2 年內"]]),
       field("英文字幕", "subs", [["any", "不限"], ["en", "有英文（含自動）"], ["cc", "只要人工英文"]]),
       field("不符合的課程", "mode", [["dim", "淡化"], ["hide", "隱藏"]]),
+      field("比較過的課程", "seen", [["show", "照常顯示"], ["dim", "淡化"], ["hide", "隱藏"]]),
       count,
       open
     );
@@ -181,7 +187,8 @@
     if (!toolbar.isConnected) document.body.append(toolbar);
     const [toggle, body] = toolbar.children;
     const active = settings.age !== "any" || settings.subs !== "any";
-    setText(toggle, `課程篩選${active ? "（啟用中）" : ""} ${settings.collapsed ? "▴" : "▾"}`);
+    const seenActive = settings.seen !== "show";
+    setText(toggle, `課程篩選${active || seenActive ? "（啟用中）" : ""} ${settings.collapsed ? "▴" : "▾"}`);
     toggle.setAttribute("aria-expanded", String(!settings.collapsed));
     body.hidden = settings.collapsed;
     for (const select of body.querySelectorAll("select")) {
@@ -190,6 +197,7 @@
     const parts = [`共 ${counts.total} 門`];
     if (active) parts.push(`符合 ${counts.pass}`, `不符合 ${counts.fail}`);
     if (counts.unknown) parts.push(`${active ? "無法判斷" : "載入中"} ${counts.unknown}`);
+    if (seenActive && counts.seen) parts.push(`比較過 ${counts.seen}`);
     const [count, open] = [...body.children].slice(-2);
     setText(count, parts.join(" · "));
     if (!open.textContent.startsWith("請點")) setText(open, `開啟比較表（${compareList().length}）`);
@@ -214,7 +222,7 @@
       cards.set(card, { link, slug });
     }
 
-    const counts = { total: 0, pass: 0, fail: 0, unknown: 0 };
+    const counts = { total: 0, pass: 0, fail: 0, unknown: 0, seen: 0 };
     for (const [card, { link, slug }] of cards) {
       if (!activated.has(card)) {
         if (listPage) activated.add(card);
@@ -224,14 +232,16 @@
       renderInfo(card, link, record);
       if (!listPage) continue;
       const result = verdict(record);
-      applyFilter(card, result);
+      const seen = comparedAt(slug) !== null;
+      applyFilter(card, filterValue(result, seen));
       counts.total++;
       counts[result]++;
+      if (seen) counts.seen++;
     }
 
     // 不在本次清單裡的卡片（例如離開列表頁）一律還原。
     for (const card of filteredCards) {
-      if (!cards.has(card) || !listPage) applyFilter(card, "pass");
+      if (!cards.has(card) || !listPage) applyFilter(card, "");
     }
     if (listPage) updateToolbar(counts);
     else toolbar?.remove();

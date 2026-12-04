@@ -189,6 +189,14 @@
   background: #5624d0;
 }
 
+/* 曾在比較清單、後來移除的課程 */
+.uct-compare[data-seen] {
+  color: #6a6f73;
+  background: #f7f9fa;
+  border-color: #9da3a7;
+  border-style: dashed;
+}
+
 .uct-compare[data-state="failed"],
 .uct-compare[data-state="hint"] {
   color: #a81218;

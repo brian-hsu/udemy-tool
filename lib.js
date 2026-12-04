@@ -18,6 +18,8 @@ globalThis.UCT ??= (() => {
 
   const compareKey = "compareList"; // chrome.storage 裡的比較清單
   const maxCompare = 20;
+  const historyKey = "compareHistory"; // 曾在比較清單、後來被移除的課程：compareId → 移除時間
+  const maxHistory = 500;
   const compareRefreshMs = 12 * 60 * 60 * 1000; // 開著 Udemy 頁面時，自動更新超過這個時間的比較資料
   const autoRefreshLimit = 5; // 每次載入頁面最多自動更新幾門
   const compareFields = [
@@ -46,6 +48,7 @@ globalThis.UCT ??= (() => {
   let active = 0;
   let pruned = false;
   let compareList = [];
+  let compareHistory = {};
   const compareBusy = new Set(); // 正在加入的課程
   const compareFailed = new Set(); // 加入失敗的課程
   const trendPromises = new Map(); // 快取鍵 → 進行中的評價趨勢請求
@@ -538,6 +541,26 @@ globalThis.UCT ??= (() => {
     return compareList.some((item) => compareId(item.slug, item.host) === id);
   }
 
+  function validHistory(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  }
+
+  // 曾在比較清單、目前已移除的課程，回傳移除時間；否則回傳 null。
+  function comparedAt(slug) {
+    if (isCompared(slug)) return null;
+    return finite(compareHistory[compareId(slug)]);
+  }
+
+  // 記下被移除的課程，只保留最近的 maxHistory 門。
+  function rememberRemoved(history, removed, time) {
+    const next = { ...validHistory(history) };
+    for (const item of removed) next[compareId(item.slug, item.host)] = time;
+    return Object.fromEntries(Object.entries(next)
+      .filter(([, value]) => Number.isFinite(value))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, maxHistory));
+  }
+
   async function fetchCompareData(slug) {
     const response = await fetch(new URL(`/api-2.0/courses/${slug}/?fields[course]=${compareFields}`, location.origin), {
       credentials: "same-origin",
@@ -554,9 +577,18 @@ globalThis.UCT ??= (() => {
   async function mutateCompare(change) {
     const area = storageArea();
     if (!area) throw new Error("storage unavailable");
-    const current = (await area.get(compareKey))[compareKey];
-    const next = change(Array.isArray(current) ? current : []);
-    await area.set({ [compareKey]: next });
+    const saved = (await area.get(compareKey))[compareKey];
+    const current = Array.isArray(saved) ? saved : [];
+    const next = change(current);
+    const kept = new Set(next.map((item) => compareId(item.slug, item.host)));
+    const removed = current.filter((item) => !kept.has(compareId(item.slug, item.host)));
+    const changes = { [compareKey]: next };
+    if (removed.length) {
+      // 移除（含清空）的課程記為「比較過」，之後在課程頁和卡片上標示。
+      compareHistory = rememberRemoved((await area.get(historyKey))[historyKey], removed, Date.now());
+      changes[historyKey] = compareHistory;
+    }
+    await area.set(changes);
     compareList = next;
     notify();
   }
@@ -634,9 +666,14 @@ globalThis.UCT ??= (() => {
       // 只在 Udemy 頁面上自動更新；擴充功能自己的頁面（Side Panel）沒辦法呼叫 Udemy API。
       if (location.protocol === "https:") refreshCompare({ limit: autoRefreshLimit });
     }).catch(() => {});
+    area.get(historyKey).then((saved) => {
+      compareHistory = validHistory(saved[historyKey]);
+      notify();
+    }).catch(() => {});
     chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName !== "local" || !changes[compareKey]) return;
-      compareList = Array.isArray(changes[compareKey].newValue) ? changes[compareKey].newValue : [];
+      if (areaName !== "local" || !(changes[compareKey] || changes[historyKey])) return;
+      if (changes[compareKey]) compareList = Array.isArray(changes[compareKey].newValue) ? changes[compareKey].newValue : [];
+      if (changes[historyKey]) compareHistory = validHistory(changes[historyKey].newValue);
       notify();
     });
     if (location.protocol === "https:") {
@@ -681,15 +718,19 @@ globalThis.UCT ??= (() => {
     if (button.dataset.state === "hint") return;
     const state = compareBusy.has(id) ? "busy" : isCompared(slug) ? "added"
       : compareList.length >= maxCompare ? "full" : compareFailed.has(id) ? "failed" : "idle";
-    const label = { busy: "加入中…", added: "✓ 比較中", full: "＋比較", failed: "重試加入", idle: "＋比較" }[state];
+    const removedAt = state === "idle" || state === "full" ? comparedAt(slug) : null;
+    const label = removedAt !== null ? (state === "full" ? "比較過" : "比較過 ＋")
+      : { busy: "加入中…", added: "✓ 比較中", full: "＋比較", failed: "重試加入", idle: "＋比較" }[state];
     if (button.textContent !== label) button.textContent = label;
     button.title = {
       busy: "正在取得課程資料",
       added: "已在比較清單，點一下開啟比較表",
       full: `比較清單已滿（${maxCompare} 門），請先在比較表移除課程`,
       failed: "取得課程資料失敗，點一下重試",
-      idle: "加入比較清單"
-    }[state];
+      idle: removedAt !== null ? "點一下重新加入比較清單" : "加入比較清單"
+    }[state] + (removedAt !== null ? `\n已在 ${localDate(removedAt)} 從比較清單移除` : "");
+    if (removedAt !== null) button.dataset.seen = "";
+    else delete button.dataset.seen;
     button.disabled = state === "busy" || state === "full";
     button.dataset.state = state;
   }
@@ -709,6 +750,7 @@ globalThis.UCT ??= (() => {
     priceSummary,
     pricePrefix,
     compareList: () => compareList,
+    comparedAt,
     computeTrend,
     loadTrend,
     compareId,
