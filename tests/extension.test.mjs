@@ -1,6 +1,6 @@
 // 擴充功能的單元測試。執行方式（專案根目錄）：node --test
 //
-// 以最小的瀏覽器替身（document、location、chrome.storage、fetch 等）依序載入 lib.js、content.js、search.js，
+// 以最小的瀏覽器替身（document、location、chrome.storage、fetch 等）依序載入 lib.js、refine.js、content.js、search.js，
 // 並把 IIFE 內部的函式掛出來測試。fetch 是假的，不會連線到 Udemy；
 // 假資料的形狀依照 2026-11 實際觀察到的 Udemy API 回應。
 import { readFileSync } from "node:fs";
@@ -59,6 +59,38 @@ function trendRoute(url) {
   const results = trendReviews(slug, Number(reviews[2]));
   return results ? json({ results }) : { ok: false, status: 404 };
 }
+// 整理搜尋結果的假 GraphQL：形狀依照 2026-12 實際觀察到的 courseSearch 回應（每頁 24 門、page 從 0 起算）。
+// 共 58 門、3 頁；第 2 頁第一門和第 1 頁最後一門重複；第 1 頁第 6 門沒有發布日期。
+const searchCalls = [];
+const publishedCalls = [];
+const searchCourse = (prefix, i) => ({
+  id: `${prefix}-${i}`, title: `Docker course ${i}`, headline: "Learn containers",
+  publishedOn: `2024-01-${String(1 + (i % 28)).padStart(2, "0")}`, updatedOn: "2026-03-08", locale: "en-US",
+  level: "ALL_LEVELS", durationInSeconds: 3600, urlCourseLanding: `https://www.udemy.com/course/${prefix}-${i}`,
+  rating: { average: 4.5, count: 100 }, enrollments: { count: 1000 }, instructors: [{ id: "1", name: "Someone" }]
+});
+function searchRoute(url, init) {
+  const published = url.match(/courses\/([^/]+)\/\?fields\[course\]=published_time$/);
+  if (published) {
+    publishedCalls.push(published[1]);
+    return { ok: true, json: async () => ({ published_time: "2021-06-01T10:00:00Z" }) };
+  }
+  if (!url.endsWith("/api/2024-01/graphql/")) return null;
+  const { query, variables } = JSON.parse(init.body);
+  searchCalls.push({ query, variables });
+  const reply = (status, body) => ({ ok: status === 200, status, json: async () => body });
+  const { query: keyword, page } = variables;
+  if (keyword === "renamed" && query.includes("publishedOn")) {
+    return reply(400, { errors: [{ message: 'Cannot query field "publishedOn" on type "Course".', extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }] });
+  }
+  if (keyword === "broken" || (keyword === "flaky" && page === 1)) return reply(500, null);
+  const results = Array.from({ length: page === 2 ? 10 : 24 }, (_, i) => ({ course: searchCourse(keyword, page * 24 + i) }));
+  if (page === 1) results[0] = { course: searchCourse(keyword, 23) };
+  if (page === 0) results[5].course.publishedOn = null;
+  if (!query.includes("publishedOn")) for (const result of results) delete result.course.publishedOn;
+  return reply(200, { data: { courseSearch: { count: 58, pageCount: 3, page, results } } });
+}
+
 Object.assign(globalThis, {
   document: { addEventListener: noop, querySelectorAll: () => [], readyState: "loading", body: {} },
   window: { addEventListener: noop },
@@ -82,8 +114,8 @@ Object.assign(globalThis, {
     }
   },
   // 假的 API：每個請求延遲 20ms，回傳以 slug 決定的字幕資料
-  fetch: async (url) => {
-    const routed = trendRoute(String(url));
+  fetch: async (url, init) => {
+    const routed = trendRoute(String(url)) ?? searchRoute(String(url), init);
     if (routed) return routed;
     fetchCalls.push(String(url));
     activeFetches++;
@@ -100,10 +132,12 @@ Object.assign(globalThis, {
   }
 });
 new Function(read("lib.js"))();
+new Function(read("refine.js"))();
 new Function(read("content.js").replace("(() => {", "(() => { globalThis.__content = () => ({ playerNames });"))();
 new Function(read("search.js").replace("(() => {", "(() => { globalThis.__search = () => ({ verdict, filterValue, setSettings: (value) => { settings = { ...defaults, ...value }; } });"))();
 const t = { ...UCT, ...globalThis.__content() };
 const s = globalThis.__search();
+const r = globalThis.UCTRefine;
 
 test("parseDate 各語系", () => {
   assert.deepEqual(t.parseDate("Last updated 11/2025"), { year: 2025, month: 11, day: 0, lastDay: 30 });
@@ -515,4 +549,110 @@ test("loadCourse 自動記錄價格；免費課程不記錄", async () => {
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.ok(fetchCalls.some((url) => url.includes("/priced-old/")));
   assert.equal(old.price.current, 360);
+});
+
+test("整理搜尋結果：拆解關鍵字", () => {
+  assert.deepEqual(r.searchTerms("Docker for Beginners"), ["docker", "beginners"], "去掉虛詞");
+  assert.deepEqual(r.searchTerms("the"), ["the"], "整串都是虛詞時保留");
+  assert.deepEqual(r.searchTerms("C++ / C#"), ["c++", "c#"]);
+  assert.deepEqual(r.searchTerms("Node.js, .NET"), ["node.js", ".net"]);
+  assert.deepEqual(r.searchTerms("Ｄｏｃｋｅｒ　入門 docker"), ["docker", "入門"], "全形轉半形、去除重複");
+  assert.deepEqual(r.searchTerms(""), []);
+});
+
+test("整理搜尋結果：關聯程度", () => {
+  const level = (title, query, headline = "") => r.relevance({ title, headline }, r.matchers(query));
+  assert.equal(level("Java Programming Masterclass", "java"), 3);
+  assert.equal(level("Modern JavaScript From The Beginning", "java", "Learn JavaScript"), 0, "java 不算出現在 javascript 裡");
+  assert.equal(level("Docker Containers in Depth", "container"), 3, "允許複數");
+  assert.equal(level("Next.js 15 & React", "nextjs"), 3);
+  assert.equal(level("NextJS Complete Guide", "next.js"), 3);
+  assert.equal(level("Node.js Bootcamp", "node"), 3);
+  assert.equal(level("C++ Programming", "c++"), 3);
+  assert.equal(level("Python 機器學習入門", "機器學習"), 3, "中文直接比對子字串");
+  assert.equal(level("Kubernetes for Developers", "docker kubernetes", "Deploy Docker apps"), 2, "關鍵字分散在標題和簡介");
+  assert.equal(level("Kubernetes for Developers", "docker kubernetes", "CKA exam"), 1);
+  assert.equal(level("Anything", ""), 3, "沒有關鍵字時不過濾");
+});
+
+test("整理搜尋結果：過濾與排序", () => {
+  const now = Date.parse("2026-12-07T00:00:00Z");
+  const course = (rank, title, extra = {}) => ({ rank, title, headline: "", published: "", updated: "", locale: "en-US",
+    rating: null, reviews: null, students: null, ...extra });
+  const list = [
+    course(1, "Docker Mastery", { published: "2017-05-01", rating: 4.7, reviews: 50000 }),
+    course(2, "AWS Certified Solutions Architect", { headline: "Pass the exam", published: "2026-06-01" }),
+    course(3, "DevOps Bootcamp", { headline: "Docker, Kubernetes, Terraform", published: "2025-09-01", rating: 4.5, reviews: 200 }),
+    course(4, "Docker 入門", { locale: "ja-JP" }),
+    course(5, "Docker for Java Developers", { published: "2025-09-01", rating: 4.9, reviews: 5 })
+  ];
+  const run = (options) => r.refine(list, "docker", { level: "text", sort: "published", ...options }, now);
+  const kept = (result) => result.items.filter((item) => !item.reasons.length).map((item) => item.course.rank);
+  const reasonOf = (result, rank) => result.items.find((item) => item.course.rank === rank).reasons.join("；");
+
+  const base = run({});
+  assert.deepEqual(kept(base), [3, 5, 1, 4], "依發布日期新到舊；同日期依原本順序；沒有日期的排最後");
+  assert.deepEqual(base.levels, [1, 0, 1, 3]);
+  assert.match(reasonOf(base, 2), /標題和簡介沒有「docker」/);
+  assert.deepEqual([...base.languages], [["en", 4], ["ja", 1]]);
+
+  const titleOnly = run({ level: "title" });
+  assert.deepEqual(kept(titleOnly), [5, 1, 4]);
+  assert.match(reasonOf(titleOnly, 3), /標題沒有「docker」/);
+  assert.deepEqual(kept(run({ level: "any" })), [2, 3, 5, 1, 4]);
+
+  assert.deepEqual(kept(run({ exclude: "java" })), [3, 1, 4], "排除詞也用完整的詞比對");
+  assert.match(reasonOf(run({ exclude: "java" }), 5), /含排除詞「java」/);
+  assert.deepEqual(kept(run({ include: "kubernetes" })), [3]);
+  const recent = run({ published: "1095" });
+  assert.deepEqual(kept(recent), [3, 5, 4], "沒有發布日期的課程不因發布時間排除");
+  assert.match(reasonOf(recent, 1), /發布超過 3 年/);
+  assert.deepEqual(kept(run({ language: "ja" })), [4]);
+
+  assert.deepEqual(kept(run({ sort: "rating" })), [1, 3, 5, 4], "評價太少的高分課程排在後面");
+  assert.deepEqual(kept(run({ sort: "rank" })), [1, 3, 4, 5]);
+});
+
+test("整理搜尋結果：取得多頁、去除重複、補上發布日期", async () => {
+  searchCalls.length = 0;
+  publishedCalls.length = 0;
+  const progress = [];
+  const result = await r.fetchSearch("docker", 10, { onProgress: (value) => progress.push(value) });
+  assert.equal(searchCalls.length, 3, "依 pageCount 只取到第 3 頁");
+  assert.deepEqual(searchCalls.map((call) => call.variables.page).sort(), [0, 1, 2]);
+  assert.ok(searchCalls.every(({ variables }) => variables.pageSize === 24 && variables.sortOrder === "RELEVANCE"
+    && variables.query === "docker" && variables.context.triggerType === "USER_QUERY"));
+  assert.ok(searchCalls[0].query.includes("publishedOn"));
+  assert.equal(result.total, 58);
+  assert.equal(result.pages, 3);
+  assert.deepEqual(result.failedPages, []);
+  assert.equal(result.courses.length, 57, "重複的課程只留一次");
+  assert.deepEqual(result.courses.slice(23, 25).map((course) => [course.slug, course.rank]), [["docker-23", 24], ["docker-25", 26]]);
+  assert.deepEqual(publishedCalls, ["docker-5"], "只替缺發布日期的課程呼叫課程 API");
+  assert.equal(result.courses[5].published, "2021-06-01");
+  assert.equal(result.courses[0].published, "2024-01-01");
+  assert.deepEqual(result.courses[0], {
+    id: "docker-0", slug: "docker-0", rank: 1, title: "Docker course 0", headline: "Learn containers",
+    published: "2024-01-01", updated: "2026-03-08", locale: "en-US", level: "ALL_LEVELS",
+    rating: 4.5, reviews: 100, students: 1000, seconds: 3600, instructors: ["Someone"]
+  });
+  assert.deepEqual(progress.at(-1), { filled: 1, missing: 1 });
+  assert.ok(progress.some((value) => value.page === 3 && value.pages === 3));
+});
+
+test("整理搜尋結果：欄位改名時改用課程 API、部分頁面失敗", async () => {
+  searchCalls.length = 0;
+  publishedCalls.length = 0;
+  const renamed = await r.fetchSearch("renamed", 1);
+  assert.equal(searchCalls.length, 2, "查詢被拒後不取發布日期再試一次");
+  assert.ok(!searchCalls[1].query.includes("publishedOn"));
+  assert.equal(renamed.courses.length, 24);
+  assert.equal(publishedCalls.length, 24);
+  assert.ok(renamed.courses.every((course) => course.published === "2021-06-01"));
+
+  const flaky = await r.fetchSearch("flaky", 3);
+  assert.deepEqual(flaky.failedPages, [2], "其他頁照常顯示");
+  assert.equal(flaky.courses.length, 34);
+
+  await assert.rejects(r.fetchSearch("broken", 3), /HTTP 500/, "第 1 頁失敗時整個失敗");
 });

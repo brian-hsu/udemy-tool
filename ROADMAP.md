@@ -2,8 +2,8 @@
 
 | 階段 | 目標 |
 | --- | --- |
-| 目前：`1.5.0` | 在 GitHub 公開 Chrome 擴充功能與既有單元測試，採 [MIT](LICENSE) 授權。用 GitHub Releases 提供解壓後可載入的 ZIP；首版在真實頁面驗收完成前標示為預發布版。 |
-| 下一步：穩定發行 | 用 Chrome 檢查課程頁、列表篩選、影片與字幕標記、比較側欄和 CSV 匯出；覆測評價趨勢及跨日價格紀錄。優先修正影響安裝、資料正確性或隱私的問題。 |
+| 目前：`1.6.0` | 在 GitHub 公開 Chrome 擴充功能與既有單元測試，採 [MIT](LICENSE) 授權。用 GitHub Releases 提供解壓後可載入的 ZIP；首版在真實頁面驗收完成前標示為預發布版。 |
+| 下一步：穩定發行 | 用 Chrome 檢查課程頁、列表篩選、影片與字幕標記、比較側欄和 CSV 匯出；覆測評價趨勢、跨日價格紀錄及搜尋結果整理。優先修正影響安裝、資料正確性或隱私的問題。 |
 | 後續維護 | Udemy 可能改動頁面或 API。依 Issues 優先處理相容性與回歸問題，並將常見案例轉成不連網的測試；評估是否有需求另行上架 Chrome 線上應用程式商店。 |
 
 ## 維護方式
@@ -15,14 +15,14 @@
 
 ## 製作發行附件
 
-確認標籤的版本與 `manifest.json` 一致後，在本機開發環境的專案根目錄執行（以下以 `v1.5.0` 為例）：
+確認標籤的版本與 `manifest.json` 一致後，在本機開發環境的專案根目錄執行（以下以 `v1.6.0` 為例）：
 
 ```bash
-tag=v1.5.0
+tag=v1.6.0
 mkdir -p dist
 git archive --format=zip --output="dist/udemy-tool-$tag.zip" "$tag" -- \
 manifest.json background.js content.css content.js lib.js page-media.js \
-price.js search.js sidepanel.css sidepanel.html sidepanel.js trend.js \
+price.js refine.js search.js sidepanel.css sidepanel.html sidepanel.js trend.js \
 LICENSE README.md PRIVACY.md SECURITY.md CONTRIBUTING.md ROADMAP.md
 ```
 

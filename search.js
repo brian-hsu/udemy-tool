@@ -27,6 +27,11 @@
   let lastUpdate = -Infinity;
 
   const isListPage = () => /^\/(?:courses|topic)\//.test(location.pathname);
+  // 搜尋頁的關鍵字；其他列表頁回傳空字串。
+  const searchQuery = () => location.pathname.startsWith("/courses/search")
+    ? new URLSearchParams(location.search).get("q")?.trim() ?? "" : "";
+  // 這些網址參數不是篩選條件，其他參數（語言、評分等）在「整理搜尋結果」不會套用。
+  const plainParams = new Set(["q", "p", "sort", "src", "kw"]);
 
   function slugOf(link) {
     try {
@@ -164,6 +169,15 @@
     };
     const count = document.createElement("div");
     count.className = "uct-toolbar-count";
+    const refine = document.createElement("button");
+    refine.type = "button";
+    refine.className = "uct-toolbar-refine";
+    refine.textContent = "整理搜尋結果…";
+    refine.title = "取得前幾頁「最相關」的結果，過濾關聯性低的課程，再依發布日期排序";
+    refine.addEventListener("click", () => {
+      const filtered = [...new URLSearchParams(location.search).keys()].some((key) => !plainParams.has(key));
+      UCTRefine.open(searchQuery(), { note: filtered ? "Udemy 頁面上的篩選條件（語言、評分等）不會套用" : "" });
+    });
     const open = document.createElement("button");
     open.type = "button";
     open.className = "uct-toolbar-open";
@@ -175,6 +189,7 @@
       field("英文字幕", "subs", [["any", "不限"], ["en", "有英文（含自動）"], ["cc", "只要人工英文"]]),
       field("不符合的課程", "mode", [["dim", "淡化"], ["hide", "隱藏"]]),
       field("比較過的課程", "seen", [["show", "照常顯示"], ["dim", "淡化"], ["hide", "隱藏"]]),
+      refine,
       count,
       open
     );
@@ -198,7 +213,8 @@
     if (active) parts.push(`符合 ${counts.pass}`, `不符合 ${counts.fail}`);
     if (counts.unknown) parts.push(`${active ? "無法判斷" : "載入中"} ${counts.unknown}`);
     if (seenActive && counts.seen) parts.push(`比較過 ${counts.seen}`);
-    const [count, open] = [...body.children].slice(-2);
+    const [refine, count, open] = [...body.children].slice(-3);
+    refine.hidden = !searchQuery();
     setText(count, parts.join(" · "));
     if (!open.textContent.startsWith("請點")) setText(open, `開啟比較表（${compareList().length}）`);
   }
@@ -212,7 +228,7 @@
     // 先讀取版面（找卡片、量寬度），再一次寫入，避免讀寫交錯造成重複排版。
     const cards = new Map();
     for (const link of document.querySelectorAll(linkSelector)) {
-      if (link.closest(".uct-toolbar, .uct-card-info")) continue;
+      if (link.closest(".uct-toolbar, .uct-card-info, .uct-refine")) continue;
       const slug = slugOf(link);
       if (!slug || slug === current) continue;
       const card = cardOf(link);

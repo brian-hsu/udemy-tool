@@ -770,6 +770,8 @@ globalThis.UCT ??= (() => {
     apiCaptionStatus,
     courseSlug,
     loadCourse,
+    queued,
+    apiJson,
     subscribe
   };
 })();
