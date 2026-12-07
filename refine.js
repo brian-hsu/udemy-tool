@@ -2,7 +2,8 @@
 // 過濾掉標題和簡介沒有搜尋關鍵字的課程，再依發布日期等欄位重新排序，在浮動面板顯示。
 // 取得、比對、排序是純函式（也供測試使用）；介面在 open() 時才建立。
 globalThis.UCTRefine ??= (() => {
-  const { parseDate, ageDisplay, courseSlug, queued, apiJson, subscribe, createCompareButton, renderCompareButton } = UCT;
+  const { parseDate, ageDisplay, courseSlug, queued, apiJson, subscribe, createCompareButton, renderCompareButton,
+    maxCompare, compareList, isCompared, addToCompareBatch } = UCT;
   const graphqlPath = "/api/2024-01/graphql/"; // Udemy 搜尋頁自己使用的 GraphQL 端點
   const pageSize = 24; // 和 Udemy 搜尋頁相同，每頁 24 門
   const searchTimeoutMs = 15000;
@@ -278,6 +279,7 @@ globalThis.UCTRefine ??= (() => {
   let filters = { include: "", exclude: "", showExcluded: false };
   let requestId = 0;
   let compareButtons = [];
+  let batchAdding = false;
   const results = new Map(); // 網域、關鍵字、頁數 → 取得的結果，同一個頁面內重開面板不必重新取得
   const numberFormat = new Intl.NumberFormat("zh-TW");
 
@@ -391,6 +393,13 @@ globalThis.UCTRefine ??= (() => {
     controls.showExcluded = showExcluded;
     const toggle = element("label", "uct-refine-check");
     toggle.append(showExcluded, element("span"));
+    const compareAll = element("button", "uct-refine-compare-all", "一鍵加入比較");
+    compareAll.type = "button";
+    compareAll.addEventListener("click", addShownToCompare);
+    const compareStatus = element("span", "uct-refine-compare-status");
+    compareStatus.setAttribute("role", "status");
+    controls.compareAll = compareAll;
+    controls.compareStatus = compareStatus;
 
     form.append(
       field("取得", select("pages", () => load()), "依 Udemy「最相關」的順序取得前幾頁（每頁 24 門）"),
@@ -402,7 +411,9 @@ globalThis.UCTRefine ??= (() => {
       field("排序", select("sort", render)),
       field("必須包含", input("include", "以空格分隔"), "標題或簡介必須包含所有這些詞"),
       field("排除", input("exclude", "以空格分隔"), "標題或簡介含有任一個詞就排除"),
-      toggle
+      toggle,
+      compareAll,
+      compareStatus
     );
     root.append(header, form, element("p", "uct-refine-status"), element("ol", "uct-refine-list"));
     return root;
@@ -412,6 +423,27 @@ globalThis.UCTRefine ??= (() => {
   function closePanel() {
     panel?.remove();
     compareButtons = [];
+  }
+
+  function renderBatchCompareButton() {
+    const button = controls.compareAll;
+    const full = compareList().length >= maxCompare;
+    const hasCandidate = compareButtons.slice(0, maxCompare).some(([, slug]) => !isCompared(slug));
+    button.disabled = batchAdding || state.loading || full || !hasCandidate;
+    button.textContent = batchAdding ? "加入中…" : "一鍵加入比較";
+    button.title = full ? `比較清單已滿（${maxCompare} 門）`
+      : `依顯示順序取前 ${maxCompare} 門，不重複加入，並保留比較清單內的課程`;
+  }
+
+  async function addShownToCompare() {
+    const slugs = compareButtons.slice(0, maxCompare).map(([, slug]) => slug);
+    batchAdding = true;
+    controls.compareStatus.textContent = "";
+    renderBatchCompareButton();
+    const { added, failed } = await addToCompareBatch(slugs);
+    batchAdding = false;
+    controls.compareStatus.textContent = `已加入 ${added} 門${failed ? `，${failed} 門加入失敗` : ""}`;
+    renderBatchCompareButton();
   }
 
   function metaItem(parent, content, className = "") {
@@ -523,13 +555,10 @@ globalThis.UCTRefine ??= (() => {
     renderStatus(refined);
     const list = panel.querySelector(".uct-refine-list");
     compareButtons = [];
-    if (!refined) {
-      list.replaceChildren();
-      return;
-    }
-    const kept = refined.items.filter((item) => !item.reasons.length);
-    const shown = filters.showExcluded ? [...kept, ...refined.items.filter((item) => item.reasons.length)] : kept;
+    const kept = refined?.items.filter((item) => !item.reasons.length) ?? [];
+    const shown = filters.showExcluded && refined ? [...kept, ...refined.items.filter((item) => item.reasons.length)] : kept;
     list.replaceChildren(...shown.map(courseRow));
+    renderBatchCompareButton();
   }
 
   async function load(force = false) {
@@ -583,6 +612,7 @@ globalThis.UCTRefine ??= (() => {
   subscribe(() => {
     if (!panel?.isConnected) return;
     for (const [button, slug] of compareButtons) renderCompareButton(button, slug);
+    renderBatchCompareButton();
   });
 
   return { open, searchTerms, termMatcher, matchers, relevance, refine, fetchSearch, normalizeCourse };

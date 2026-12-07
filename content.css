@@ -501,7 +501,8 @@
 }
 
 .uct-refine-close,
-.uct-refine-reload {
+.uct-refine-reload,
+.uct-refine-compare-all {
   padding: 2px 8px;
   color: inherit;
   background: none;
@@ -511,9 +512,15 @@
   cursor: pointer;
 }
 
-.uct-refine-reload:disabled {
+.uct-refine-reload:disabled,
+.uct-refine-compare-all:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.uct-refine-compare-status {
+  color: #595c73;
+  font-size: 12px;
 }
 
 .uct-refine-controls {

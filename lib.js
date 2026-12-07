@@ -49,6 +49,7 @@ globalThis.UCT ??= (() => {
   let pruned = false;
   let compareList = [];
   let compareHistory = {};
+  let compareWrite = Promise.resolve();
   const compareBusy = new Set(); // 正在加入的課程
   const compareFailed = new Set(); // 加入失敗的課程
   const trendPromises = new Map(); // 快取鍵 → 進行中的評價趨勢請求
@@ -573,8 +574,14 @@ globalThis.UCT ??= (() => {
     return compareSnapshot(data);
   }
 
+  function mutateCompare(change) {
+    const write = compareWrite.then(() => writeCompare(change));
+    compareWrite = write.catch(() => {});
+    return write;
+  }
+
   // 讀取最新的清單、修改、寫回。每次都重新讀取，避免覆蓋其他分頁剛做的修改。
-  async function mutateCompare(change) {
+  async function writeCompare(change) {
     const area = storageArea();
     if (!area) throw new Error("storage unavailable");
     const saved = (await area.get(compareKey))[compareKey];
@@ -593,25 +600,68 @@ globalThis.UCT ??= (() => {
     notify();
   }
 
-  async function addToCompare(slug) {
-    const id = compareId(slug);
-    if (!slug || compareBusy.has(id) || isCompared(slug) || compareList.length >= maxCompare) return;
-    compareBusy.add(id);
-    compareFailed.delete(id);
+  async function saveCompareCourses(slugs) {
+    const host = location.hostname;
+    const slots = maxCompare - compareList.length;
+    const targets = [];
+    for (let i = 0; i < Math.min(slugs.length, maxCompare) && targets.length < slots; i++) {
+      const slug = slugs[i];
+      const id = compareId(slug, host);
+      if (!slug || compareBusy.has(id) || isCompared(slug)) continue;
+      targets.push(slug);
+      compareBusy.add(id);
+      compareFailed.delete(id);
+    }
+    const added = [];
+    if (!targets.length) return { added, failed: 0 };
     notify();
     try {
-      const data = await fetchCompareData(slug);
-      const now = Date.now();
-      await mutateCompare((list) => list.some((item) => compareId(item.slug, item.host) === id) || list.length >= maxCompare
-        ? list : [...list, { host: location.hostname, slug, addedAt: now, time: now, data }]);
+      const entries = await Promise.all(targets.map(async (slug) => {
+        try {
+          const data = await queued(() => fetchCompareData(slug));
+          const now = Date.now();
+          return { host, slug, addedAt: now, time: now, data };
+        } catch {
+          compareFailed.add(compareId(slug, host));
+          return null;
+        }
+      }));
+      const ready = entries.filter(Boolean);
+      if (ready.length) {
+        await mutateCompare((list) => {
+          const existing = new Set(list.map((item) => compareId(item.slug, item.host)));
+          for (const entry of ready) {
+            if (list.length + added.length >= maxCompare) break;
+            if (!existing.has(compareId(entry.slug, host))) added.push(entry);
+          }
+          return added.length ? [...list, ...added] : list;
+        });
+      }
+      return { added, failed: targets.length - ready.length };
     } catch {
-      compareFailed.add(id);
-      return;
+      for (const slug of targets) compareFailed.add(compareId(slug, host));
+      return { added: [], failed: targets.length };
     } finally {
-      compareBusy.delete(id);
+      for (const slug of targets) compareBusy.delete(compareId(slug, host));
       notify();
     }
-    await attachTrend(slug, id, { priority: false });
+  }
+
+  async function addToCompare(slug) {
+    const { added } = await saveCompareCourses([slug]);
+    if (added.length) await attachTrend(slug, compareId(slug), { priority: false });
+  }
+
+  async function addToCompareBatch(slugs) {
+    const { added, failed } = await saveCompareCourses(slugs);
+    loadCompareTrends(added);
+    return { added: added.length, failed };
+  }
+
+  async function loadCompareTrends(entries) {
+    for (const { slug, host } of entries) {
+      await attachTrend(slug, compareId(slug, host), { priority: false });
+    }
   }
 
   // 評價趨勢需要十幾個請求，課程先出現在比較表，趨勢到了再補上。
@@ -757,6 +807,7 @@ globalThis.UCT ??= (() => {
     mutateCompare,
     isCompared,
     addToCompare,
+    addToCompareBatch,
     openComparePanel,
     createCompareButton,
     renderCompareButton,
