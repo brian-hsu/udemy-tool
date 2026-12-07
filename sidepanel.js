@@ -40,6 +40,57 @@
       value: (data) => data.instructors.join("、") || null
     },
     {
+      label: "評價數",
+      value: (data) => data.reviews,
+      render: integer,
+      best: "max"
+    },
+    {
+      label: "評價趨勢",
+      note: "依最新評價平均和低分比例判斷；評價少於 20 則時不判斷",
+      trend: true,
+      value: (data, item) => verdictRank[item.trend?.verdict] ?? null,
+      render: (value, data, item) => verdictLabel[item.trend.verdict],
+      best: "max"
+    },
+    {
+      label: "每月新增評價",
+      note: "評價數除以發布至今的月數，可以看出課程現在的熱門程度",
+      value: (data) => {
+        const months = monthsSince(data.published);
+        return data.reviews != null && months ? data.reviews / months : null;
+      },
+      render: integer,
+      best: "max"
+    },
+    {
+      label: "影片時數",
+      value: (data) => data.videoSeconds == null ? null : data.videoSeconds / 3600,
+      render: (value) => `${value.toFixed(1)} 小時`
+    },
+    {
+      label: "發布日期",
+      value: (data) => Date.parse(data.published) || null,
+      render: (value, data) => data.published
+    },
+    {
+      label: "最近更新",
+      value: updateDays,
+      cell: (cell, value, data) => {
+        const date = parseDate(data.updated);
+        const age = date && ageDisplay(date);
+        cell.append(data.updated);
+        if (age) {
+          const tag = document.createElement("span");
+          tag.className = "age";
+          tag.dataset.ageBand = age.band;
+          tag.textContent = age.text;
+          cell.append(document.createElement("br"), tag);
+        }
+      },
+      best: "min"
+    },
+    {
       label: "評分",
       value: (data) => data.rating,
       render: (value) => `★ ${value.toFixed(2)}`,
@@ -73,39 +124,10 @@
       best: "min"
     },
     {
-      label: "評價趨勢",
-      note: "依最新評價平均和低分比例判斷；評價少於 20 則時不判斷",
-      trend: true,
-      value: (data, item) => verdictRank[item.trend?.verdict] ?? null,
-      render: (value, data, item) => verdictLabel[item.trend.verdict],
-      best: "max"
-    },
-    {
-      label: "評價數",
-      value: (data) => data.reviews,
-      render: integer,
-      best: "max"
-    },
-    {
-      label: "每月新增評價",
-      note: "評價數除以發布至今的月數，可以看出課程現在的熱門程度",
-      value: (data) => {
-        const months = monthsSince(data.published);
-        return data.reviews != null && months ? data.reviews / months : null;
-      },
-      render: integer,
-      best: "max"
-    },
-    {
       label: "學生數",
       value: (data) => data.students,
       render: integer,
       best: "max"
-    },
-    {
-      label: "影片時數",
-      value: (data) => data.videoSeconds == null ? null : data.videoSeconds / 3600,
-      render: (value) => `${value.toFixed(1)} 小時`
     },
     {
       label: "講座數",
@@ -136,28 +158,6 @@
         cell.append(badge);
       },
       best: "max"
-    },
-    {
-      label: "最近更新",
-      value: updateDays,
-      cell: (cell, value, data) => {
-        const date = parseDate(data.updated);
-        const age = date && ageDisplay(date);
-        cell.append(data.updated);
-        if (age) {
-          const tag = document.createElement("span");
-          tag.className = "age";
-          tag.dataset.ageBand = age.band;
-          tag.textContent = age.text;
-          cell.append(document.createElement("br"), tag);
-        }
-      },
-      best: "min"
-    },
-    {
-      label: "發布日期",
-      value: (data) => Date.parse(data.published) || null,
-      render: (value, data) => data.published
     },
     {
       label: "價格",
